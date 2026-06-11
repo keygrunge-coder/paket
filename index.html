@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Scan Paket V3</title>
+
+<script src="https://unpkg.com/@zxing/library@latest"></script>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+background:#f4f6f9;
+padding:15px;
+}
+
+h1{
+text-align:center;
+margin-bottom:15px;
+}
+
+.card{
+background:white;
+border-radius:12px;
+padding:12px;
+margin-bottom:12px;
+box-shadow:0 2px 8px rgba(0,0,0,.08);
+}
+
+.mode-buttons{
+display:grid;
+grid-template-columns:1fr;
+gap:8px;
+}
+
+.mode-btn{
+border:none;
+padding:14px;
+border-radius:10px;
+font-size:16px;
+font-weight:bold;
+cursor:pointer;
+}
+
+.keluar{
+background:#22c55e;
+color:white;
+}
+
+.gagal{
+background:#f59e0b;
+color:white;
+}
+
+.gudang{
+background:#ef4444;
+color:white;
+}
+
+.active{
+outline:4px solid #2563eb;
+}
+
+.status-box{
+text-align:center;
+font-size:18px;
+font-weight:bold;
+padding:15px;
+border-radius:10px;
+}
+
+.status-keluar{
+background:#dcfce7;
+color:#166534;
+}
+
+.status-gagal{
+background:#fef3c7;
+color:#92400e;
+}
+
+.status-gudang{
+background:#fee2e2;
+color:#991b1b;
+}
+
+video{
+width:100%;
+border-radius:12px;
+background:black;
+max-height:350px;
+}
+
+.btn{
+width:100%;
+padding:12px;
+border:none;
+border-radius:10px;
+margin-top:8px;
+font-size:15px;
+font-weight:bold;
+cursor:pointer;
+}
+
+.btn-primary{
+background:#2563eb;
+color:white;
+}
+
+.btn-dark{
+background:#111827;
+color:white;
+}
+
+.btn-danger{
+background:#dc2626;
+color:white;
+}
+
+input{
+width:100%;
+padding:12px;
+border:1px solid #ccc;
+border-radius:10px;
+margin-top:8px;
+font-size:15px;
+}
+
+#notif{
+margin-top:10px;
+padding:12px;
+border-radius:10px;
+font-weight:bold;
+text-align:center;
+display:none;
+}
+
+.success{
+background:#dcfce7;
+color:#166534;
+}
+
+.warning{
+background:#fef3c7;
+color:#92400e;
+}
+
+.error{
+background:#fee2e2;
+color:#991b1b;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+th,td{
+padding:8px;
+border-bottom:1px solid #ddd;
+font-size:13px;
+text-align:left;
+}
+
+th{
+background:#f3f4f6;
+}
+
+.badge{
+padding:4px 8px;
+border-radius:6px;
+font-size:12px;
+font-weight:bold;
+}
+
+.badge-keluar{
+background:#22c55e;
+color:white;
+}
+
+.badge-gagal{
+background:#f59e0b;
+color:white;
+}
+
+.badge-gudang{
+background:#ef4444;
+color:white;
+}
+
+.counter{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+
+.counter-box{
+background:white;
+padding:12px;
+border-radius:12px;
+text-align:center;
+box-shadow:0 2px 8px rgba(0,0,0,.08);
+}
+
+.counter-box h2{
+font-size:24px;
+margin-bottom:5px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SCAN PAKET V3</h1>
+
+<div class="counter">
+    <div class="counter-box">
+        <h2 id="totalScan">0</h2>
+        <div>Total Scan</div>
+    </div>
+    <div class="counter-box">
+        <h2 id="totalHari">0</h2>
+        <div>Hari Ini</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="mode-buttons">
+        <button id="btnKeluar" class="mode-btn keluar active">Diserahkan ke Ekspedisi</button>
+        <button id="btnGagal" class="mode-btn gagal">Pengiriman Gagal</button>
+        <button id="btnGudang" class="mode-btn gudang">Diterima di Gudang</button>
+    </div>
+</div>
+
+<div id="statusMode" class="status-box status-keluar">
+    MODE:<br>DISERAHKAN KE EKSPEDISI
+</div>
+
+<div class="card">
+    <video id="video"></video>
+    <button id="startBtn" class="btn btn-primary">Mulai Scan</button>
+    <button id="flashBtn" class="btn btn-dark">Flash</button>
+</div>
+
+<div class="card">
+    <h3>Input Manual Resi</h3>
+    <input type="text" id="manualResi" placeholder="Masukkan Resi">
+    <button id="manualBtn" class="btn btn-primary">Simpan Resi</button>
+</div>
+
+<div id="notif"></div>
+
+<div class="card">
+    <h3>Riwayat Terakhir</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Resi</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="historyBody">
+        </tbody>
+    </table>
+</div>
+
+<script>
+const APP_URL = "https://script.google.com/macros/s/AKfycbw2qSYWxLir4mRGv2OOSVKe1YxxkoWCjjpI520mVG14hAh8lhhZ3ZHbajBRsUPx-p5ZWA/exec";
+
+let currentMode = "Diserahkan ke Ekspedisi";
+let codeReader = null;
+let currentTrack = null;
+let torchOn = false;
+
+let lastScan = "";
+let lastScanTime = 0;
+
+const history = JSON.parse(localStorage.getItem("scanHistory") || "[]");
+
+renderHistory();
+
+document.getElementById("btnKeluar").onclick = () => setMode("Diserahkan ke Ekspedisi");
+document.getElementById("btnGagal").onclick = () => setMode("Pengiriman Gagal");
+document.getElementById("btnGudang").onclick = () => setMode("Diterima di Gudang");
+
+function setMode(mode){
+    currentMode = mode;
+    document.querySelectorAll(".mode-btn").forEach(btn => btn.classList.remove("active"));
+    const box = document.getElementById("statusMode");
+
+    if(mode === "Diserahkan ke Ekspedisi"){
+        document.getElementById("btnKeluar").classList.add("active");
+        box.className = "status-box status-keluar";
+        box.innerHTML = "MODE:<br>DISERAHKAN KE EKSPEDISI";
+    }
+    if(mode === "Pengiriman Gagal"){
+        document.getElementById("btnGagal").classList.add("active");
+        box.className = "status-box status-gagal";
+        box.innerHTML = "MODE:<br>PENGIRIMAN GAGAL";
+    }
+    if(mode === "Diterima di Gudang"){
+        document.getElementById("btnGudang").classList.add("active");
+        box.className = "status-box status-gudang";
+        box.innerHTML = "MODE:<br>DITERIMA DI GUDANG";
+    }
+}
+
+function beep(freq,duration){
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = freq;
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+}
+
+function beepSuccess(){ beep(1000,0.12); }
+function beepDuplicate(){ beep(300,0.8); }
+function beepError(){ beep(150,0.6); }
+function beepGudang(){
+    beep(900,0.08);
+    setTimeout(()=>{ beep(900,0.08); },150);
+}
+
+function showNotif(text, type){
+    const n = document.getElementById("notif");
+    n.style.display = "block";
+    n.className = type;
+    n.innerHTML = text;
+    setTimeout(()=>{ n.style.display="none"; },3000);
+}
+
+async function startScanner(){
+    try{
+        codeReader = new ZXing.BrowserMultiFormatReader();
+        const devices = await codeReader.listVideoInputDevices();
+        let backCamera = devices.find(d => /back|rear|environment/i.test(d.label));
+        const selected = backCamera ? backCamera.deviceId : devices[0].deviceId;
+
+        codeReader.decodeFromVideoDevice(selected, "video", (result,error)=>{
+            if(result){
+                const code = result.text.trim();
+                const now = Date.now();
+                if(code === lastScan && now-lastScanTime<3000){ return; }
+                lastScan = code;
+                lastScanTime = now;
+                saveResi(code);
+            }
+        });
+
+        // PERBAIKAN 2: Mengambil track video untuk fitur Senter/Flash
+        setTimeout(() => {
+            const videoEl = document.getElementById('video');
+            if (videoEl.srcObject) {
+                currentTrack = videoEl.srcObject.getVideoTracks()[0];
+            }
+        }, 1000);
+
+    }catch(err){
+        showNotif("Gagal membuka kamera", "error");
+    }
+}
+
+// PERBAIKAN 3: Menambahkan Logika Tombol Flash/Senter
+document.getElementById("flashBtn").onclick = async () => {
+    if (!currentTrack) {
+        showNotif("Kamera belum aktif", "warning");
+        return;
+    }
+    try {
+        const capabilities = currentTrack.getCapabilities();
+        if (!capabilities.torch) {
+            showNotif("Flash tidak didukung di perangkat ini", "warning");
+            return;
+        }
+        torchOn = !torchOn;
+        await currentTrack.applyConstraints({
+            advanced: [{ torch: torchOn }]
+        });
+        document.getElementById("flashBtn").innerText = torchOn ? "Matikan Flash" : "Flash";
+    } catch (e) {
+        showNotif("Gagal mengontrol Flash", "error");
+    }
+};
+
+document.getElementById("startBtn").onclick = startScanner;
+
+document.getElementById("manualBtn").onclick = ()=>{
+    const resi = document.getElementById("manualResi").value.trim();
+    if(!resi) return;
+    saveResi(resi);
+    document.getElementById("manualResi").value="";
+};
+
+async function saveResi(resi){
+    try{
+        const body = {
+            resi: resi,
+            status: currentMode,
+            keterangan: ""
+        };
+
+        // Ditambahkan mode CORS safe untuk Google Script Web App
+        const r = await fetch(APP_URL, {
+            method: "POST",
+            mode: "no-cors", 
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify(body)
+        });
+
+        // Catatan: Karena menggunakan 'no-cors', kita asumsikan sukses jika jaringan berhasil menembak.
+        if(currentMode === "Diterima di Gudang"){ beepGudang(); } else { beepSuccess(); }
+
+        // Simpan ke history lokal
+        history.unshift({
+            resi,
+            status: currentMode,
+            time: new Date().toLocaleDateString("id-ID") // Menyimpan format tanggal untuk counter hari ini
+        });
+
+        localStorage.setItem("scanHistory", JSON.stringify(history.slice(0,100)));
+        renderHistory();
+        showNotif("✓ BERHASIL<br>"+currentMode, "success");
+
+    }catch(err){
+        beepError();
+        showNotif("Gagal koneksi", "error");
+    }
+}
+
+function renderHistory(){
+    const body = document.getElementById("historyBody");
+    body.innerHTML="";
+
+    history.slice(0,20).forEach(item=>{
+        let badge = "badge-keluar";
+        if(item.status === "Pengiriman Gagal"){ badge="badge-gagal"; }
+        if(item.status === "Diterima di Gudang"){ badge="badge-gudang"; }
+
+        body.innerHTML += `
+        <tr>
+            <td>${item.resi}</td>
+            <td><span class="badge ${badge}">${item.status}</span></td>
+        </tr>`;
+    });
+
+    document.getElementById("totalScan").innerText = history.length;
+
+    // PERBAIKAN 4: Menghitung counter scan "Hari Ini" secara otomatis
+    const tglHariIni = new Date().toLocaleDateString("id-ID");
+    const scanHariIni = history.filter(item => item.time === tglHariIni).length;
+    document.getElementById("totalHari").innerText = scanHariIni;
+}
+</script>
+</body>
+</html>
